@@ -22,7 +22,7 @@ export const CONFIG = Object.freeze({
   VISIBLE_CATEGORIES: ['High', 'Medium', 'Lower Medium', 'Low'],
 
   HIGH_CONFIDENCE: 0.85,        // threshold for "Select all high-confidence"
-  POLL_INTERVAL_MS: 60000,      // auto-refresh while anything is queued/processing
+  POLL_INTERVAL_MS: 60000,      // auto-refresh while the AI is still working on any lead
   REQUEST_TIMEOUT_MS: 30000,    // treat n8n as timed out after this
   PAGE_SIZE: 24,                // cards per page
 
