@@ -904,8 +904,9 @@ async function doWrite(id, { quiet = false } = {}) {
   state.inflight.add(id);
   render();
   try {
-    await api.writeback({ leadId: id, requestId, changes: ch, before, dryRun: CONFIG.DRY_RUN });
-    state.done[id] = { kind: 'synced', at: Date.now(), name: l.name, program: l.program, values: ch, dryRun: CONFIG.DRY_RUN };
+    const res = await api.writeback({ leadId: id, requestId, changes: ch, before, dryRun: CONFIG.DRY_RUN });
+    const wasDry = typeof res?.dryRun === 'boolean' ? res.dryRun : CONFIG.DRY_RUN;
+    state.done[id] = { kind: 'synced', at: Date.now(), name: l.name, program: l.program, values: ch, dryRun: wasDry };
     delete state.edits[id];
     state.writeErrors.delete(id);
     state.pendingRequest.delete(id);
@@ -913,7 +914,7 @@ async function doWrite(id, { quiet = false } = {}) {
     state.moveTarget.delete(id);
     saveDone();
     saveEdits();
-    if (!quiet) toast(`${l.name}: ${CONFIG.DRY_RUN ? 'written to the Test sheet (dry run)' : 'synced to SuperLeap'}`, 'success');
+    if (!quiet) toast(`${l.name}: ${wasDry ? 'written to the Test sheet (dry run)' : 'synced to SuperLeap'}`, 'success');
     return { ok: true };
   } catch (err) {
     const msg = errorMessage(err);
