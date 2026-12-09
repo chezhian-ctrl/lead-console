@@ -19,7 +19,7 @@ export const CONFIG = Object.freeze({
 
   // Fields that must be filled before the tick (write) button works.
   // Lead Category is always required. To make only Category required, use: ['lead_category']
-  REQUIRED_FIELDS: ['lead_category', 'year_of_ug_graduation', 'outcomes_category'],
+  REQUIRED_FIELDS: ['lead_category'],
 
   // Lead Category values offered in the dropdown (SuperLeap also allows Very High and Upper Medium).
   VISIBLE_CATEGORIES: ['High', 'Medium', 'Lower Medium', 'Low'],
