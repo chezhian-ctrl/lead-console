@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Lead Qualification Console · Mesa</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/500.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/700.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to leads</a>
+
+  <!-- Passcode gate -->
+  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
+    <form id="gate-form" class="gate-card" novalidate>
+      <div class="brand-mark" aria-hidden="true">M</div>
+      <h1 id="gate-title">Lead Qualification Console</h1>
+      <p class="muted">Mesa School of Business · Admissions</p>
+      <label for="passcode" class="gate-label">Passcode</label>
+      <input id="passcode" class="input" type="password" autocomplete="current-password" required aria-describedby="gate-error">
+      <p id="gate-error" class="field-error" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-block" id="gate-submit">Unlock</button>
+      <p class="muted small" id="gate-env"></p>
+    </form>
+  </section>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <h1 class="app-title">Lead Qualification</h1>
+          <p class="muted small" id="scope-label"></p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="env-badge" class="env-badge"></span>
+        <span id="dry-badge" class="env-badge env-dry" hidden>Dry run</span>
+        <span class="muted small" id="last-updated" aria-live="polite"></span>
+        <button type="button" id="refresh-btn" class="btn btn-ghost btn-sm">Refresh</button>
+        <button type="button" id="theme-btn" class="btn btn-ghost btn-sm icon-btn"></button>
+        <button type="button" id="help-btn" class="btn btn-ghost btn-sm icon-btn" aria-label="Keyboard shortcuts and help">?</button>
+        <button type="button" id="lock-btn" class="btn btn-ghost btn-sm">Lock</button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section id="stats" class="stats" aria-label="Summary"></section>
+
+      <section class="toolbar" aria-label="Search, filters and sort">
+        <div class="search">
+          <label for="search" class="sr-only">Search leads</label>
+          <input id="search" class="input" type="search" placeholder="Search name, email or LinkedIn URL" autocomplete="off">
+        </div>
+        <label class="filter"><span>Status</span><select id="f-status" class="select"></select></label>
+        <label class="filter"><span>AI category</span><select id="f-category" class="select"></select></label>
+        <label class="filter"><span>Confidence</span><select id="f-band" class="select"></select></label>
+        <label class="filter"><span>Note</span><select id="f-note" class="select"></select></label>
+        <label class="filter"><span>Sort</span><select id="f-sort" class="select"></select></label>
+        <button type="button" id="clear-filters" class="btn btn-ghost btn-sm">Clear filters</button>
+      </section>
+
+      <div class="tabs-row">
+        <div role="tablist" id="tabs" class="tabs" aria-label="Lead queues"></div>
+        <div id="bulk-controls" class="bulk-controls"></div>
+      </div>
+
+      <div id="panel" role="tabpanel">
+        <div id="list" class="grid"></div>
+        <nav id="pager" class="pager" aria-label="Pagination"></nav>
+      </div>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <div id="modal-root"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
