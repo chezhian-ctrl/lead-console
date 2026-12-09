@@ -12,8 +12,8 @@ const FIELD_LABEL = {
 };
 const NOTES = ['Old', 'Fresher', 'Forge', 'Currently enrolled', 'Veteran', 'Broken link', 'Poor profile'];
 const STATUS = {
-  queued: { label: 'Queued', icon: '◌', tone: 'grey' },
-  processing: { label: 'Processing', icon: '↻', tone: 'info' },
+  queued: { label: 'AI not run yet', icon: '◌', tone: 'grey' },
+  processing: { label: 'AI running', icon: '↻', tone: 'info' },
   ready: { label: 'Ready for review', icon: '●', tone: 'ok' },
   forge: { label: 'Forge', icon: '◆', tone: 'purple' },
   reviewed: { label: 'Reviewed', icon: '✓', tone: 'info' },
@@ -22,18 +22,17 @@ const STATUS = {
   write_failed: { label: 'Write failed', icon: '✕', tone: 'danger' },
 };
 const STATUS_FILTER = [
-  ['ready', 'Ready for review'], ['forge', 'Forge'], ['reviewed', 'Reviewed'], ['queued', 'Queued'],
-  ['processing', 'Processing'], ['failed', 'Automation failed'], ['no_linkedin', 'No LinkedIn URL'],
+  ['ready', 'Ready for review'], ['forge', 'Forge'], ['reviewed', 'Reviewed'], ['queued', 'AI not run yet'],
+  ['processing', 'AI running'], ['failed', 'Automation failed'], ['no_linkedin', 'No LinkedIn URL'],
   ['write_failed', 'Write failed'],
 ];
 const TAB_OF = {
   ready: 'review', forge: 'review', reviewed: 'review',
-  queued: 'processing', processing: 'processing',
+  queued: 'review', processing: 'review',
   failed: 'attention', no_linkedin: 'attention', write_failed: 'attention',
 };
 const TABS = [
   { id: 'review', label: 'To Review' },
-  { id: 'processing', label: 'Processing' },
   { id: 'attention', label: 'Needs Attention' },
   { id: 'done', label: 'Done' },
 ];
@@ -288,11 +287,13 @@ function mapYear(y, options) {
 /* Lead logic                                                          */
 /* ================================================================== */
 const isForge = (l) => l.qualificationNotes === 'Forge' && !l.aiCategory;
+const aiPending = (l) => l.status === 'queued' || l.status === 'processing';
 
 function cardState(l) {
   if (state.writeErrors.has(l.leadId)) return 'write_failed';
-  if (l.status === 'queued' || l.status === 'processing' || l.status === 'failed' || l.status === 'no_linkedin') return l.status;
+  if (l.status === 'failed' || l.status === 'no_linkedin') return l.status;
   if (state.edits[l.leadId]?.reviewed) return 'reviewed';
+  if (aiPending(l)) return l.status;
   if (isForge(l)) return 'forge';
   return 'ready';
 }
@@ -329,8 +330,7 @@ function changes(l) {
   return out;
 }
 function canWrite(l) {
-  const st = cardState(l);
-  return st !== 'queued' && st !== 'processing' && !state.inflight.has(l.leadId)
+  return !state.inflight.has(l.leadId)
     && validity(l).length === 0 && Object.keys(changes(l)).length > 0;
 }
 function requestIdFor(id, ch) {
@@ -417,10 +417,10 @@ function counts() {
   const c = { total: 0, waiting: 0, ready: 0, failed: 0, syncedToday: 0 };
   for (const l of activeLeads()) {
     c.total++;
-    const tab = TAB_OF[cardState(l)];
-    if (tab === 'processing') c.waiting++;
-    else if (tab === 'review') c.ready++;
-    else c.failed++;
+    const st = cardState(l);
+    if (TAB_OF[st] === 'attention') c.failed++;
+    else if (aiPending(l)) c.waiting++;
+    else c.ready++;
   }
   const startOfDay = new Date().setHours(0, 0, 0, 0);
   for (const d of Object.values(state.done)) if (d.kind === 'synced' && d.at >= startOfDay) c.syncedToday++;
@@ -432,7 +432,7 @@ function renderStats() {
   const tiles = [
     ['Empty-category leads', c.total, ''],
     ['Awaiting automation', c.waiting, 'stat-info'],
-    ['Ready for review', c.ready, 'stat-ok'],
+    ['AI-qualified', c.ready, 'stat-ok'],
     ['Synced today', c.syncedToday, 'stat-primary'],
     ['Failed', c.failed, c.failed ? 'stat-warn' : ''],
   ];
@@ -443,7 +443,7 @@ function renderStats() {
 }
 
 function tabCounts() {
-  const c = { review: 0, processing: 0, attention: 0, done: Object.keys(state.done).length };
+  const c = { review: 0, attention: 0, done: Object.keys(state.done).length };
   for (const l of activeLeads()) c[TAB_OF[cardState(l)]]++;
   return c;
 }
@@ -492,7 +492,6 @@ function renderBulk() {
       : []));
     return;
   }
-  if (tab === 'processing') { el.replaceChildren(); return; }
   const n = selectedWritable().length;
   const items = [
     h('button', {
@@ -585,9 +584,7 @@ function emptyFor() {
     return emptyState('No leads match these filters', 'Try widening the search or clearing filters.',
       h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: clearFilters }, 'Clear filters'));
   }
-  const tab = state.filters.tab;
-  if (tab === 'review') return emptyState('Inbox zero: no leads awaiting qualification', 'New leads appear here once the automation has qualified them.');
-  if (tab === 'processing') return emptyState('Nothing queued or processing', 'Leads waiting for the automation show up here.');
+  if (state.filters.tab === 'review') return emptyState('Inbox zero: no leads awaiting qualification', `Every ${CONFIG.PROGRAM_SCOPE} lead in SuperLeap has a Lead Category.`);
   return emptyState('Nothing needs attention', 'Failed qualifications and failed writes show up here.');
 }
 
@@ -692,7 +689,7 @@ function renderCard(l) {
 
   const selectable = state.bulkMode && canWrite(l);
   card.append(h('header', { class: 'card-head' },
-    state.bulkMode && TAB_OF[st] !== 'processing'
+    state.bulkMode
       ? h('input', {
         type: 'checkbox', class: 'card-check', 'aria-label': `Select ${l.name}`,
         checked: state.selected.has(id), disabled: !selectable,
@@ -705,20 +702,14 @@ function renderCard(l) {
       h('p', { class: 'card-sub' }, 'ID ', h('code', null, id), h('span', { 'aria-hidden': 'true' }, ' · '), l.program || 'No program')),
     statusChip(st)));
 
-  if (st === 'queued') {
-    card.append(
-      h('div', { class: 'skeleton-block', 'aria-hidden': 'true' }, h('div', { class: 'sk sk-1' }), h('div', { class: 'sk sk-2' }), h('div', { class: 'sk sk-3' })),
-      h('p', { class: 'muted small' }, 'Waiting for the automation to pick this lead up.'),
-      h('div', { class: 'small' }, linkedinLink(l.linkedinUrl, id)));
-    return card;
+  if (l.status === 'queued') {
+    card.append(h('p', { class: 'ai-pending' }, h('span', { 'aria-hidden': 'true' }, '◌'),
+      ' AI hasn’t qualified this lead yet. Fill the fields yourself, or wait and the AI values will appear here.'));
   }
-  if (st === 'processing') {
-    card.append(
-      h('div', { class: 'processing' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, 'Qualifying with AI…')),
-      h('div', { class: 'small' }, linkedinLink(l.linkedinUrl, id)));
-    return card;
+  if (l.status === 'processing') {
+    card.append(h('p', { class: 'ai-pending' }, h('span', { class: 'spinner spinner-sm', 'aria-hidden': 'true' }),
+      ' AI is qualifying this lead now. Its values will appear automatically.'));
   }
-
   if (st === 'failed') {
     card.append(alertBox('warn', 'Needs manual input: automation failed', l.error || 'No reason was recorded.',
       h('button', { type: 'button', class: 'btn btn-secondary btn-sm', disabled: busy, dataset: { focus: `retry:${id}` }, onclick: () => doRetry(id) },
@@ -844,7 +835,7 @@ function openReasoning(id) {
         l.aiUgYear ? h('span', { class: 'small' }, `UG year ${l.aiUgYear}`) : null),
       bullets.length
         ? h('ul', { class: 'reasoning' }, bullets.map((b) => h('li', null, b)))
-        : h('p', { class: 'muted' }, 'No reasoning was recorded for this lead.'),
+        : h('p', { class: 'muted' }, aiPending(l) ? 'The AI hasn’t qualified this lead yet.' : 'No reasoning was recorded for this lead.'),
     ],
     actions: [{ label: 'Close', autofocus: true }],
   });
@@ -876,6 +867,7 @@ function openWriteConfirm(id) {
     title: `Write ${l.name} to SuperLeap?`,
     body: [
       CONFIG.DRY_RUN ? h('p', { class: 'notice notice-dry' }, 'Dry run: this goes to the Test sheet, not SuperLeap.') : null,
+      aiPending(l) ? h('p', { class: 'notice notice-dry' }, 'The AI hasn’t qualified this lead yet. You are writing your own values.') : null,
       table,
       h('p', { class: 'muted small' }, `Only the ${n} changed field${n === 1 ? '' : 's'} will be sent.`),
     ],
@@ -988,7 +980,7 @@ async function doRetry(id) {
     await api.retry({ leadId: id, linkedinUrl: l.linkedinUrl, requestId: newRequestId() });
     l.status = 'queued';
     l.error = '';
-    toast(`${l.name} queued for re-qualification. It now shows under Processing.`, 'success');
+    toast(`${l.name} queued for re-qualification. It's back in To Review while the AI runs.`, 'success');
   } catch (err) {
     if (err?.kind !== 'unauthorized') toast(`Retry failed for ${l.name}: ${errorMessage(err)}`, 'error');
   } finally {
@@ -1088,7 +1080,7 @@ function setFilter(key, val) {
 /* Data loading + polling                                              */
 /* ================================================================== */
 function needsPolling() {
-  return activeLeads().some((l) => l.status === 'queued' || l.status === 'processing');
+  return activeLeads().some((l) => aiPending(l));
 }
 function schedulePoll() {
   clearTimeout(state.pollTimer);
@@ -1226,6 +1218,7 @@ function syncToolbar() {
 }
 let toolbarBound = false;
 function initToolbar() {
+  if (!TABS.some((t) => t.id === state.filters.tab)) state.filters.tab = 'review';
   const o = opts();
   fill($('#f-status'), [['all', 'All statuses'], ...STATUS_FILTER]);
   fill($('#f-category'), [['all', 'All AI categories'], ...o.categories.map((c) => [c, c]), ['forge', 'Forge (no category)'], ['none', 'No AI value yet']]);
