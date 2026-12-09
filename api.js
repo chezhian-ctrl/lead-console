@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 
 const TOKEN_KEY = 'lqc.token';
 const isMock = CONFIG.ENVIRONMENT === 'mock';
-const WRITE_FIELDS = ['lead_category', 'year_of_ug_graduation', 'outcomes_category'];
+const WRITE_FIELDS = ['lead_category', 'year_of_ug_graduation', 'outcomes_category', 'qualification_notes'];
 const STATUSES = ['queued', 'processing', 'ready', 'failed', 'no_linkedin'];
 
 export class ApiError extends Error {
@@ -105,6 +105,7 @@ function assertWrite(p) {
     if (!WRITE_FIELDS.includes(k)) throw new ApiError('invalid', `Field "${k}" is not allowed.`);
     const v = p.changes[k];
     if (typeof v !== 'string' || !v.trim()) throw new ApiError('invalid', 'Refusing to write a blank value.');
+    if (v.length > 500) throw new ApiError('invalid', 'A value is longer than 500 characters.');
   }
 }
 
@@ -178,6 +179,7 @@ export function normalizeLead(raw) {
       lead_category: s(raw.currentLeadCategory, 40),
       year_of_ug_graduation: s(raw.currentUgYear, 40),
       outcomes_category: s(raw.outcomesCategory, 40),
+      qualification_notes: s(raw.currentQualificationNotes, 500),
     },
     status,
     error: s(raw.error, 500),
@@ -237,23 +239,24 @@ const mock = (() => {
         : i === 19 ? 'claude_parse: model output could not be parsed.' : '',
       outcomesCategory: i % 9 === 0 ? 'H3' : '',
       currentUgYear: '',
+      currentQualificationNotes: '',
       createdAt: t0 - i * 5_400_000,
       final: { aiCategory: cat, qualificationNotes: notes, confidenceScore: conf, ugGradYear: year,
         reasoning: sampleReasoning(year, cat, notes) },
       readyAt: status === 'queued' ? t0 + 40_000 : status === 'processing' ? t0 + 25_000 : 0,
     };
   });
-  // Edge cases worth seeing in the UI
-  rows[12].final = { ...rows[12].final, aiCategory: 'Forge', qualificationNotes: 'Forge' }; // legacy literal
-  rows[5].final = { ...rows[5].final, reasoning: '' };                                         // missing reasoning
-  rows[7].final = { ...rows[7].final, confidenceScore: 0.38 };                                  // low confidence
-  rows[29].linkedinUrl = rows[28].linkedinUrl;                                                  // shared LinkedIn URL
-  rows.push({ ...rows[2] });                                                                    // duplicate lead row
+  rows[12].final = { ...rows[12].final, aiCategory: 'Forge', qualificationNotes: 'Forge' };
+  rows[5].final = { ...rows[5].final, reasoning: '' };
+  rows[7].final = { ...rows[7].final, confidenceScore: 0.38 };
+  rows[29].linkedinUrl = rows[28].linkedinUrl;
+  rows.push({ ...rows[2] });
 
   const blank = { aiCategory: '', qualificationNotes: '', confidenceScore: null, ugGradYear: '', reasoning: '' };
   const view = (r) => ({
     leadId: r.leadId, name: r.name, email: r.email, linkedinUrl: r.linkedinUrl, program: r.program,
     status: r.status, error: r.error, outcomesCategory: r.outcomesCategory, currentUgYear: r.currentUgYear,
+    currentQualificationNotes: r.currentQualificationNotes,
     createdAt: r.createdAt, ...(r.status === 'ready' ? r.final : blank),
   });
   const writes = new Map();
