@@ -6,10 +6,9 @@ export const CONFIG = Object.freeze({
   N8N_BASE_URL: 'https://n8n.mesaschool.co.in/webhook',
 
   // 'production' | 'staging' | 'mock'
-  // 'mock' runs entirely in the browser on sample data and never calls n8n.
   ENVIRONMENT: 'production',
 
-  // When true, writes and moves carry dryRun: true. n8n must send them to the "Test" sheet, not SuperLeap.
+  // When true, writes and moves carry dryRun: true and n8n sends them to the "Test" sheet.
   DRY_RUN: false,
 
   // Accepted only by the in-browser mock backend. Has no effect against n8n.
@@ -17,6 +16,10 @@ export const CONFIG = Object.freeze({
 
   // Only leads in this program are shown.
   PROGRAM_SCOPE: 'PGP',
+
+  // Fields that must be filled before the tick (write) button works.
+  // Lead Category is always required. To make only Category required, use: ['lead_category']
+  REQUIRED_FIELDS: ['lead_category', 'year_of_ug_graduation', 'outcomes_category'],
 
   // Lead Category values offered in the dropdown (SuperLeap also allows Very High and Upper Medium).
   VISIBLE_CATEGORIES: ['High', 'Medium', 'Lower Medium', 'Low'],
