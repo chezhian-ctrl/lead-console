@@ -3,11 +3,11 @@
 
 export const CONFIG = Object.freeze({
   // Base URL of the n8n webhooks, no trailing slash. Paths like /console/leads are appended.
-  N8N_BASE_URL: 'https://YOUR-N8N-HOST/webhook',
+  N8N_BASE_URL: 'https://n8n.mesaschool.co.in/webhook',
 
   // 'production' | 'staging' | 'mock'
   // 'mock' runs entirely in the browser on sample data and never calls n8n.
-  ENVIRONMENT: 'mock',
+  ENVIRONMENT: 'production',
 
   // When true, writes and moves carry dryRun: true. n8n must send them to the "Test" sheet, not SuperLeap.
   DRY_RUN: true,
