@@ -10,7 +10,7 @@ export const CONFIG = Object.freeze({
   ENVIRONMENT: 'production',
 
   // When true, writes and moves carry dryRun: true. n8n must send them to the "Test" sheet, not SuperLeap.
-  DRY_RUN: true,
+  DRY_RUN: false,
 
   // Accepted only by the in-browser mock backend. Has no effect against n8n.
   MOCK_PASSCODE: 'demo',
