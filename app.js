@@ -961,15 +961,16 @@ async function doMove(id, to) {
   state.inflight.add(id);
   render();
   try {
-    await api.move({ leadId: id, requestId: newRequestId(), fromProgram: l.program, toProgram: to, dryRun: CONFIG.DRY_RUN });
-    state.done[id] = { kind: 'moved', at: Date.now(), name: l.name, program: l.program, to, dryRun: CONFIG.DRY_RUN };
+    const res = await api.move({ leadId: id, requestId: newRequestId(), fromProgram: l.program, toProgram: to, dryRun: CONFIG.DRY_RUN });
+    const wasDry = typeof res?.dryRun === 'boolean' ? res.dryRun : CONFIG.DRY_RUN;
+    state.done[id] = { kind: 'moved', at: Date.now(), name: l.name, program: l.program, to, dryRun: wasDry };
     delete state.edits[id];
     state.writeErrors.delete(id);
     state.selected.delete(id);
     state.moveTarget.delete(id);
     saveDone();
     saveEdits();
-    toast(`Moved ${l.name} to ${to}${CONFIG.DRY_RUN ? ' (dry run)' : ''}`, 'success');
+    toast(`Moved ${l.name} to ${to}${wasDry ? ' (dry run)' : ''}`, 'success');
   } catch (err) {
     if (err?.kind !== 'unauthorized') toast(`Move failed for ${l.name}: ${errorMessage(err)}`, 'error');
   } finally {
