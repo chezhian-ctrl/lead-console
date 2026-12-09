@@ -6,12 +6,11 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; object-src 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Lead Qualification Console · Mesa</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/500.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/700.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -34,38 +33,44 @@
   <!-- App -->
   <div id="app" hidden>
     <header class="topbar">
-      <div class="topbar-left">
-        <div class="brand-mark" aria-hidden="true">M</div>
-        <div>
-          <h1 class="app-title">Lead Qualification</h1>
-          <p class="muted small" id="scope-label"></p>
+      <div class="container topbar-inner">
+        <div class="topbar-left">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div class="brand-text">
+            <h1 class="app-title">Lead Qualification</h1>
+            <p class="app-sub" id="scope-label"></p>
+          </div>
         </div>
-      </div>
-      <div class="topbar-right">
-        <span id="env-badge" class="env-badge"></span>
-        <span id="dry-badge" class="env-badge env-dry" hidden>Dry run</span>
-        <span class="muted small" id="last-updated" aria-live="polite"></span>
-        <button type="button" id="refresh-btn" class="btn btn-ghost btn-sm">Refresh</button>
-        <button type="button" id="theme-btn" class="btn btn-ghost btn-sm icon-btn"></button>
-        <button type="button" id="help-btn" class="btn btn-ghost btn-sm icon-btn" aria-label="Keyboard shortcuts and help">?</button>
-        <button type="button" id="lock-btn" class="btn btn-ghost btn-sm">Lock</button>
+        <div class="topbar-right">
+          <span id="env-badge" class="env-badge"></span>
+          <span id="dry-badge" class="env-badge env-dry" hidden>Dry run</span>
+          <span class="last-updated" id="last-updated" aria-live="polite"></span>
+          <button type="button" id="refresh-btn" class="btn btn-ghost btn-sm">Refresh</button>
+          <button type="button" id="theme-btn" class="btn btn-ghost btn-icon"></button>
+          <button type="button" id="help-btn" class="btn btn-ghost btn-icon" aria-label="Keyboard shortcuts and help"></button>
+          <button type="button" id="lock-btn" class="btn btn-ghost btn-sm">Lock</button>
+        </div>
       </div>
     </header>
 
-    <main id="main" tabindex="-1">
+    <main id="main" class="container" tabindex="-1">
       <section id="stats" class="stats" aria-label="Summary"></section>
 
       <section class="toolbar" aria-label="Search, filters and sort">
         <div class="search">
           <label for="search" class="sr-only">Search leads</label>
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="search" class="input" type="search" placeholder="Search name, email or LinkedIn URL" autocomplete="off">
+          <button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
-        <label class="filter"><span>Status</span><select id="f-status" class="select"></select></label>
-        <label class="filter"><span>AI category</span><select id="f-category" class="select"></select></label>
-        <label class="filter"><span>Confidence</span><select id="f-band" class="select"></select></label>
-        <label class="filter"><span>Note</span><select id="f-note" class="select"></select></label>
-        <label class="filter"><span>Sort</span><select id="f-sort" class="select"></select></label>
-        <button type="button" id="clear-filters" class="btn btn-ghost btn-sm">Clear filters</button>
+        <label class="filter"><span class="sr-only">Status</span><select id="f-status" class="select"></select></label>
+        <label class="filter"><span class="sr-only">AI category</span><select id="f-category" class="select"></select></label>
+        <label class="filter"><span class="sr-only">Confidence</span><select id="f-band" class="select"></select></label>
+        <label class="filter"><span class="sr-only">Qualification note</span><select id="f-note" class="select"></select></label>
+        <label class="filter filter-sort"><span class="sr-only">Sort</span><select id="f-sort" class="select"></select></label>
+        <button type="button" id="clear-filters" class="btn btn-ghost">Clear filters</button>
       </section>
 
       <div class="tabs-row">
@@ -80,7 +85,7 @@
     </main>
   </div>
 
-  <div id="toasts" class="toasts"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="modal-root"></div>
 
   <script type="module" src="app.js"></script>
