@@ -4,13 +4,15 @@ import { api, auth, newRequestId, normalizeLead, setUnauthorizedHandler } from '
 /* ================================================================== */
 /* Constants                                                           */
 /* ================================================================== */
-const FIELDS = ['lead_category', 'year_of_ug_graduation', 'outcomes_category'];
+const FIELDS = ['lead_category', 'qualification_notes', 'year_of_ug_graduation', 'outcomes_category'];
 const FIELD_LABEL = {
   lead_category: 'Lead Category',
+  qualification_notes: 'Qualification Notes',
   year_of_ug_graduation: 'UG Graduation Year',
   outcomes_category: 'Outcomes Category',
 };
 const NOTES = ['Old', 'Fresher', 'Forge', 'Currently enrolled', 'Veteran', 'Broken link', 'Poor profile'];
+const NOTES_MAX = 500;
 const STATUS = {
   queued: { label: 'AI not run yet', icon: '◌', tone: 'grey' },
   processing: { label: 'AI running', icon: '↻', tone: 'info' },
@@ -58,7 +60,7 @@ function pruneEdits(o) {
     for (const [id, e] of Object.entries(o)) {
       if (!e || typeof e !== 'object' || Date.now() - (Number(e.updatedAt) || 0) > 14 * DAY) continue;
       const clean = { updatedAt: Number(e.updatedAt), reviewed: e.reviewed === true };
-      for (const f of FIELDS) if (typeof e[f] === 'string') clean[f] = e[f].slice(0, 60);
+      for (const f of FIELDS) if (typeof e[f] === 'string') clean[f] = e[f].slice(0, NOTES_MAX);
       out[id] = clean;
     }
   }
@@ -303,6 +305,7 @@ function defaults(l) {
   const pick = (list, ...cands) => cands.find((c) => c && list.includes(c)) || '';
   return {
     lead_category: pick(o.categories, l.aiCategory),
+    qualification_notes: l.qualificationNotes || l.current.qualification_notes || '',
     year_of_ug_graduation: pick(o.ugYears, mapYear(l.aiUgYear, o.ugYears), l.current.year_of_ug_graduation),
     outcomes_category: pick(o.outcomes, l.aiOutcomes, l.current.outcomes_category),
   };
@@ -312,15 +315,19 @@ function values(l) {
   const d = defaults(l);
   const out = {};
   for (const f of FIELDS) out[f] = typeof e[f] === 'string' ? e[f] : d[f];
+  out.qualification_notes = out.qualification_notes.trim();
   return out;
 }
+// Only Lead Category is required. Year, Outcomes and Notes are optional:
+// left empty, they are not sent and SuperLeap keeps its current value.
 function validity(l) {
   const v = values(l);
   const o = opts();
   const problems = [];
   if (!o.categories.includes(v.lead_category)) problems.push(isForge(l) ? 'Forge: choose a Lead Category' : 'Choose a Lead Category');
-  if (!o.ugYears.includes(v.year_of_ug_graduation)) problems.push('Choose the UG graduation year');
-  if (!o.outcomes.includes(v.outcomes_category)) problems.push('Choose an Outcomes Category');
+  if (v.year_of_ug_graduation && !o.ugYears.includes(v.year_of_ug_graduation)) problems.push('UG graduation year is not a valid option');
+  if (v.outcomes_category && !o.outcomes.includes(v.outcomes_category)) problems.push('Outcomes Category is not a valid option');
+  if (v.qualification_notes.length > NOTES_MAX) problems.push(`Qualification Notes must be ${NOTES_MAX} characters or fewer`);
   return problems;
 }
 function changes(l) {
@@ -601,7 +608,7 @@ function categoryBadge(c) {
 }
 function noteBadge(n) {
   return n
-    ? h('span', { class: `badge ${n === 'Forge' ? 'cat-forge' : 'badge-note'}`, title: 'Qualification note' }, n)
+    ? h('span', { class: `badge ${n === 'Forge' ? 'cat-forge' : 'badge-note'}`, title: 'AI qualification note' }, n)
     : h('span', { class: 'muted small' }, 'No note');
 }
 function statusChip(st) {
@@ -674,6 +681,25 @@ async function copyText(text, okMsg) {
     toast(ok ? okMsg : 'Copy failed. Select the text and copy it manually.', ok ? 'success' : 'error');
   }
 }
+// Free-text notes with the standard notes offered as suggestions.
+// Typing updates the saved value without redrawing the page, so the cursor stays put.
+function notesInput(l, s, value, busy) {
+  const id = l.leadId;
+  const listId = `qn-list-${s}`;
+  return h('div', null,
+    h('input', {
+      id: `qn-${s}`, class: 'input', type: 'text', maxlength: String(NOTES_MAX), list: listId,
+      placeholder: 'Optional, e.g. Old, Fresher, Forge', autocomplete: 'off', value, disabled: busy,
+      dataset: { focus: `qn:${id}` },
+      oninput: (e) => {
+        const ed = state.edits[id] || (state.edits[id] = {});
+        ed.qualification_notes = e.target.value.slice(0, NOTES_MAX);
+        ed.updatedAt = Date.now();
+        saveEdits();
+      },
+    }),
+    h('datalist', { id: listId }, NOTES.map((n) => h('option', { value: n }))));
+}
 
 /* ---------- Lead card ---------- */
 function renderCard(l) {
@@ -693,7 +719,7 @@ function renderCard(l) {
       ? h('input', {
         type: 'checkbox', class: 'card-check', 'aria-label': `Select ${l.name}`,
         checked: state.selected.has(id), disabled: !selectable,
-        title: selectable ? null : 'Fill all three fields first', dataset: { focus: `sel:${id}` },
+        title: selectable ? null : 'Choose a Lead Category first', dataset: { focus: `sel:${id}` },
         onchange: (e) => { if (e.target.checked) state.selected.add(id); else state.selected.delete(id); render(); },
       })
       : null,
@@ -734,13 +760,16 @@ function renderCard(l) {
   const o = opts();
   const aiYearHint = l.aiUgYear
     ? (mapYear(l.aiUgYear, o.ugYears) ? `AI: ${l.aiUgYear}` : `AI: ${l.aiUgYear} (not a SuperLeap option)`)
-    : 'AI: none';
+    : 'Optional';
+  const notesHint = l.qualificationNotes ? `AI: ${l.qualificationNotes}`
+    : l.current.qualification_notes ? 'From SuperLeap' : 'Optional';
   card.append(h('div', { class: 'fields' },
     field('Lead Category', `cat-${s}`,
       h('div', { class: 'with-badge' },
         selectEl({ id: `cat-${s}`, options: o.categories, value: v.lead_category, placeholder: 'Choose category', disabled: busy, focus: `cat:${id}`, invalid: !o.categories.includes(v.lead_category), required: true, onChange: (val) => setField(id, 'lead_category', val) }),
         v.lead_category ? categoryBadge(v.lead_category) : null),
       h('span', null, 'AI: ', l.aiCategory ? categoryBadge(l.aiCategory) : isForge(l) ? categoryBadge('Forge') : 'none')),
+    field('Qualification Notes', `qn-${s}`, notesInput(l, s, v.qualification_notes, busy), notesHint),
     staticField('Email', emailContent(l.email, id)),
     staticField('Reasoning',
       h('div', { class: 'row-gap' },
@@ -748,12 +777,12 @@ function renderCard(l) {
         noteBadge(l.qualificationNotes))),
     staticField('Confidence Score', gauge(l.confidenceScore)),
     field('Year of UG Graduation', `yr-${s}`,
-      selectEl({ id: `yr-${s}`, options: o.ugYears, value: v.year_of_ug_graduation, placeholder: 'Choose year', disabled: busy, focus: `yr:${id}`, invalid: !o.ugYears.includes(v.year_of_ug_graduation), required: true, onChange: (val) => setField(id, 'year_of_ug_graduation', val) }),
+      selectEl({ id: `yr-${s}`, options: o.ugYears, value: v.year_of_ug_graduation, placeholder: 'Not set (optional)', disabled: busy, focus: `yr:${id}`, onChange: (val) => setField(id, 'year_of_ug_graduation', val) }),
       aiYearHint),
     staticField('LinkedIn URL', linkedinLink(l.linkedinUrl, id)),
     field('Outcomes Category', `oc-${s}`,
-      selectEl({ id: `oc-${s}`, options: o.outcomes, value: v.outcomes_category, placeholder: 'Choose outcome (required)', disabled: busy, focus: `oc:${id}`, invalid: !o.outcomes.includes(v.outcomes_category), required: true, onChange: (val) => setField(id, 'outcomes_category', val) }),
-      l.current.outcomes_category ? `SuperLeap: ${l.current.outcomes_category}` : 'Required'),
+      selectEl({ id: `oc-${s}`, options: o.outcomes, value: v.outcomes_category, placeholder: 'Not set (optional)', disabled: busy, focus: `oc:${id}`, onChange: (val) => setField(id, 'outcomes_category', val) }),
+      l.current.outcomes_category ? `SuperLeap: ${l.current.outcomes_category}` : 'Optional'),
   ));
 
   const problems = validity(l);
@@ -761,8 +790,9 @@ function renderCard(l) {
   const reviewed = !!state.edits[id]?.reviewed;
   const edited = !!state.edits[id] && FIELDS.some((f) => typeof state.edits[id][f] === 'string');
   const helpId = `help-${s}`;
+  const n = Object.keys(ch).length;
   const helpText = problems.length ? problems.join(' · ')
-    : Object.keys(ch).length ? `${Object.keys(ch).length} field${Object.keys(ch).length === 1 ? '' : 's'} will be written${edited && !reviewed ? ' · edited locally, not synced' : ''}.`
+    : n ? `${n} field${n === 1 ? '' : 's'} will be written${edited && !reviewed ? ' · edited locally, not synced' : ''}.`
       : 'Nothing to write: values already match SuperLeap.';
   const target = state.moveTarget.get(id) || '';
 
@@ -860,7 +890,8 @@ function openWriteConfirm(id) {
       return h('tr', { class: changed ? 'changed' : '' },
         h('th', { scope: 'row' }, FIELD_LABEL[f]),
         h('td', null, l.current[f] || h('span', { class: 'muted' }, '(empty)')),
-        h('td', null, v[f], changed ? h('span', { class: 'diff-tag' }, 'changed') : h('span', { class: 'muted small' }, ' unchanged, not sent')));
+        h('td', null, v[f] || h('span', { class: 'muted' }, '(not set)'),
+          changed ? h('span', { class: 'diff-tag' }, 'changed') : h('span', { class: 'muted small' }, ' not sent')));
     })));
   const n = Object.keys(ch).length;
   openModal({
@@ -869,7 +900,7 @@ function openWriteConfirm(id) {
       CONFIG.DRY_RUN ? h('p', { class: 'notice notice-dry' }, 'Dry run: this goes to the Test sheet, not SuperLeap.') : null,
       aiPending(l) ? h('p', { class: 'notice notice-dry' }, 'The AI hasn’t qualified this lead yet. You are writing your own values.') : null,
       table,
-      h('p', { class: 'muted small' }, `Only the ${n} changed field${n === 1 ? '' : 's'} will be sent.`),
+      h('p', { class: 'muted small' }, `Only the ${n} changed field${n === 1 ? '' : 's'} will be sent. Fields left empty keep their current value in SuperLeap.`),
     ],
     actions: [
       { label: 'Cancel' },
@@ -1000,7 +1031,7 @@ function selectHighConfidence() {
   }
   render();
   if (!candidates.length) toast(`No leads here with confidence ≥ ${CONFIG.HIGH_CONFIDENCE.toFixed(2)}.`, 'info');
-  else toast(`Selected ${added} lead${added === 1 ? '' : 's'}${skipped ? `. ${skipped} skipped: a field is still empty (usually Outcomes Category).` : '.'}`, added ? 'success' : 'info');
+  else toast(`Selected ${added} lead${added === 1 ? '' : 's'}${skipped ? `. ${skipped} skipped: no Lead Category chosen yet.` : '.'}`, added ? 'success' : 'info');
 }
 
 function openBulkWrite() {
@@ -1009,9 +1040,10 @@ function openBulkWrite() {
   const list = h('ol', { class: 'bulk-list' }, ids.map((id) => {
     const l = state.leads.get(id);
     const v = values(l);
+    const summary = [v.lead_category, v.qualification_notes, v.year_of_ug_graduation, v.outcomes_category].filter(Boolean).join(' · ');
     return h('li', { dataset: { bulk: id } },
       h('span', { class: 'bulk-name' }, l.name),
-      h('span', { class: 'muted small' }, ` ${v.lead_category} · ${v.year_of_ug_graduation} · ${v.outcomes_category}`),
+      h('span', { class: 'muted small' }, ` ${summary}`),
       h('span', { class: 'bulk-result' }));
   }));
   const progress = h('progress', { max: String(ids.length), value: '0', 'aria-label': 'Bulk write progress' });
