@@ -110,7 +110,7 @@ a.link:hover { text-decoration-color: currentColor; }
 .app-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-right { display: flex; align-items: center; gap: var(--s2); flex-wrap: nowrap; }
 .last-updated { font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.brand-mark { width: 36px; height: 36px; border-radius: var(--r-md); background: var(--primary); color: var(--primary-contrast); display: grid; place-items: center; font-weight: 700; font-size: 17px; flex-shrink: 0; }
+.brand-mark { width: 36px; height: 36px; border-radius: var(--r-md); background: var(--primary); color: var(--primary-contrast); display: grid; place-items: center; font-weight: 700; font-size: 17px; flex-shrink: 0; object-fit: cover; }
 
 .env-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .env-production { background: var(--danger-bg); color: var(--danger); }
@@ -136,17 +136,16 @@ main.container { padding-top: var(--s6); padding-bottom: var(--s8); }
 .stat-primary::before { background: var(--primary); }
 .stat-warn::before { background: var(--warn); }
 
-/* Filter bar */
+/* Filter bar: search + 6 filters + sort + clear */
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(260px, 2fr) repeat(4, minmax(140px, 1fr)) minmax(220px, 1fr) auto;
+  grid-template-columns: minmax(240px, 2fr) repeat(6, minmax(120px, 1fr)) minmax(150px, 1fr) auto;
   gap: var(--s2);
   align-items: center;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
   padding: var(--s3); margin-bottom: var(--s4); box-shadow: var(--shadow-1);
 }
 .filter { display: block; min-width: 0; }
-.filter-sort { min-width: 220px; }
 .search { position: relative; min-width: 0; }
 .search .input { padding-left: 36px; padding-right: 36px; }
 .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
@@ -295,6 +294,12 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .card-meta code { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
 .card-meta .icon-btn, .card-meta .icon-link { width: 24px; height: 24px; }
 
+/* Created date + MAT funnel line */
+.card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); margin-top: calc(var(--s2) * -1); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.fact { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.fact strong { color: var(--text); font-weight: 600; }
+.fact .badge { height: 20px; }
+
 /* Compact AI banner */
 .banner { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-sm); font-size: 13px; line-height: 1.35; }
 .banner-info { background: var(--info-bg); color: var(--info-text); }
@@ -375,7 +380,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .card-skeleton:hover { transform: none; box-shadow: var(--shadow-1); }
 .sk { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
 .sk-title { height: 18px; width: 55%; }
-.sk-meta { width: 35%; }
+.sk-meta { width: 35%; margin-top: 6px; }
 .sk-banner { height: 34px; border-radius: var(--r-sm); }
 .sk-control { height: 40px; border-radius: var(--r-md); }
 .sk-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
@@ -463,11 +468,14 @@ progress { width: 100%; height: 8px; accent-color: var(--primary); }
 [data-theme="dark"] .card-done .ribbon { color: #0E1512; }
 
 /* ---------- 9. Responsive ---------- */
+@media (max-width: 1280px) {
+  /* Two rows: search on its own row, then the filters */
+  .toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .search { grid-column: 1 / -1; }
+}
 @media (max-width: 1100px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .search { grid-column: 1 / -1; }
-  .filter-sort { min-width: 0; }
 }
 @media (max-width: 768px) {
   .container { padding-inline: var(--s4); }
