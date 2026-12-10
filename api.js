@@ -161,7 +161,7 @@ export function normalizeLead(raw) {
   const linkedinUrl = s(raw.linkedinUrl, 600);
   let status = STATUSES.includes(raw.status) ? raw.status : 'queued';
   if (!linkedinUrl && (status === 'queued' || status === 'processing')) status = 'no_linkedin';
-  const created = typeof raw.createdAt === 'number' ? raw.createdAt : Date.parse(raw.createdAt);
+  const created = typeof raw.createdAt === 'number' ? raw.createdAt : Number(raw.createdAt) || Date.parse(raw.createdAt);
 
   return {
     leadId,
@@ -169,6 +169,7 @@ export function normalizeLead(raw) {
     email: s(raw.email, 254),
     linkedinUrl,
     program: s(raw.program, 80),
+    matFunnel: s(raw.matFunnel, 40),
     aiCategory,
     qualificationNotes: notes,
     reasoning: s(raw.reasoning, 20000),
@@ -205,6 +206,7 @@ const mock = (() => {
   const LAST = ['Sharma', 'Iyer', 'Kapoor', 'Menon', 'Reddy', 'Bose', 'Khan', 'Patel', 'Nair', 'Gupta',
     'Rao', 'Das', 'Joshi', 'Mehta', 'Shetty'];
   const CATS = ['High', 'Medium', 'Lower Medium', 'Low'];
+  const MATS = ['TNB', 'TS', 'TSNC', 'TC'];
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const t0 = Date.now();
@@ -234,13 +236,14 @@ const mock = (() => {
       email: i === 11 ? '' : `${slug}@example.com`,
       linkedinUrl: status === 'no_linkedin' ? '' : `https://www.linkedin.com/in/${slug}`,
       program: 'PGP',
+      matFunnel: MATS[i % 4],
       status,
       error: i === 8 ? 'apify_failed: the LinkedIn profile could not be scraped.'
         : i === 19 ? 'claude_parse: model output could not be parsed.' : '',
       outcomesCategory: i % 9 === 0 ? 'H3' : '',
       currentUgYear: '',
       currentQualificationNotes: '',
-      createdAt: t0 - i * 5_400_000,
+      createdAt: t0 - i * 26 * 3_600_000,
       final: { aiCategory: cat, qualificationNotes: notes, confidenceScore: conf, ugGradYear: year,
         reasoning: sampleReasoning(year, cat, notes) },
       readyAt: status === 'queued' ? t0 + 40_000 : status === 'processing' ? t0 + 25_000 : 0,
@@ -255,8 +258,8 @@ const mock = (() => {
   const blank = { aiCategory: '', qualificationNotes: '', confidenceScore: null, ugGradYear: '', reasoning: '' };
   const view = (r) => ({
     leadId: r.leadId, name: r.name, email: r.email, linkedinUrl: r.linkedinUrl, program: r.program,
-    status: r.status, error: r.error, outcomesCategory: r.outcomesCategory, currentUgYear: r.currentUgYear,
-    currentQualificationNotes: r.currentQualificationNotes,
+    matFunnel: r.matFunnel, status: r.status, error: r.error, outcomesCategory: r.outcomesCategory,
+    currentUgYear: r.currentUgYear, currentQualificationNotes: r.currentQualificationNotes,
     createdAt: r.createdAt, ...(r.status === 'ready' ? r.final : blank),
   });
   const writes = new Map();
