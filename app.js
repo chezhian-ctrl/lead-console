@@ -582,19 +582,23 @@ function renderStats() {
       h('span', { class: 'stat-value' }, state.loaded ? String(val) : '–'))));
 }
 
+// Tab counts follow the active filters (search, status, category, confidence, note, MAT funnel, created date).
+// The Done count is not filtered: done entries only keep the written values.
 function tabCounts() {
   const c = { review: 0, attention: 0, done: Object.keys(state.done).length };
-  for (const l of activeLeads()) c[TAB_OF[cardState(l)]]++;
+  for (const l of activeLeads()) if (matches(l)) c[TAB_OF[cardState(l)]]++;
   return c;
 }
 
 function renderTabs() {
   const c = tabCounts();
+  const filtered = filtersActive();
   $('#tabs').replaceChildren(...TABS.map((t) => {
     const sel = state.filters.tab === t.id;
     return h('button', {
       type: 'button', role: 'tab', id: `tab-${t.id}`, class: 'tab',
       'aria-selected': sel ? 'true' : 'false', 'aria-controls': 'panel', tabindex: sel ? '0' : '-1',
+      title: filtered && t.id !== 'done' ? 'Count with your current filters' : null,
       dataset: { focus: `tab:${t.id}` }, onclick: () => setTab(t.id), onkeydown: tabKeys,
     }, t.label, h('span', { class: 'tab-count' }, String(c[t.id])));
   }));
