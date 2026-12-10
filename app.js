@@ -31,6 +31,13 @@ const STATUS_FILTER = [
   ['processing', 'AI running'], ['failed', 'Automation failed'], ['no_linkedin', 'No LinkedIn URL'],
   ['write_failed', 'Write failed'],
 ];
+// Created-date filter presets (local time)
+const CREATED_RANGES = [
+  ['all', 'Any created date'], ['today', 'Created today'], ['yesterday', 'Created yesterday'],
+  ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['older30', 'Older than 30 days'],
+];
+// MAT funnel badge colours (codes are shown as-is)
+const MAT_CLASS = { TNB: 'cat-low', TS: 'cat-medium', TSNC: 'cat-lower-medium', TC: 'cat-high' };
 const TAB_OF = {
   ready: 'review', forge: 'review', reviewed: 'review', synced: 'review',
   queued: 'review', processing: 'review',
@@ -42,7 +49,9 @@ const TABS = [
   { id: 'done', label: 'Done' },
 ];
 const KEYS = { filters: 'lqc.filters', edits: 'lqc.edits', done: 'lqc.done', theme: 'lqc.theme' };
-const DEFAULT_FILTERS = { q: '', status: 'all', category: 'all', band: 'all', note: 'all', sort: 'conf-asc', tab: 'review' };
+const DEFAULT_FILTERS = { q: '', status: 'all', category: 'all', band: 'all', note: 'all', mat: 'all', created: 'all', sort: 'conf-asc', tab: 'review' };
+// [select id, filter key] for every dropdown in the filter bar
+const FILTER_SELECTS = [['#f-status', 'status'], ['#f-category', 'category'], ['#f-band', 'band'], ['#f-note', 'note'], ['#f-mat', 'mat'], ['#f-created', 'created'], ['#f-sort', 'sort']];
 const DAY = 86_400_000;
 const EMAIL_RE = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[^\s@<>()"',;:]{2,}$/;
 
@@ -75,6 +84,8 @@ const ICONS = {
   users: [P('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'), C(9, 7, 4), P('M22 21v-2a4 4 0 0 0-3-3.87'), P('M16 3.13a4 4 0 0 1 0 7.75')],
   sparkles: [P('M12 3 13.9 8.8 20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2Z')],
   inbox: [P('M22 12h-6l-2 3h-4l-2-3H2'), P('M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z')],
+  calendar: [['rect', { x: 3, y: 4, width: 18, height: 18, rx: 2 }], P('M16 2v4'), P('M8 2v4'), P('M3 10h18')],
+  funnel: [P('M22 3H2l8 9.46V19l4 2v-8.54L22 3z')],
 };
 function icon(name, size = 16) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -195,6 +206,30 @@ function middleTruncate(str, n) {
 }
 const fmtTime = (ts) => new Date(ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtClock = (ts) => new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+const fmtDate = (ts) => new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const startOfDay = (ts) => new Date(ts).setHours(0, 0, 0, 0);
+function daysAgo(ts) {
+  const d = Math.round((startOfDay(Date.now()) - startOfDay(ts)) / DAY);
+  if (d <= 0) return 'today';
+  if (d === 1) return 'yesterday';
+  return `${d}d ago`;
+}
+// Does a created-at timestamp fall in the chosen preset range?
+function inCreatedRange(ts, key) {
+  if (key === 'all') return true;
+  if (!ts) return false;
+  const today = startOfDay(Date.now());
+  const d29 = today - 29 * DAY;
+  switch (key) {
+    case 'today': return ts >= today;
+    case 'yesterday': return ts >= today - DAY && ts < today;
+    case '7d': return ts >= today - 6 * DAY;
+    case '30d': return ts >= d29;
+    case 'month': { const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0); return ts >= m.getTime(); }
+    case 'older30': return ts < d29;
+    default: return true;
+  }
+}
 const recordUrl = (id) => CONFIG.SUPERLEAP_RECORD_URL.replace('{id}', encodeURIComponent(id));
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const errorMessage = (err) => (err && typeof err.message === 'string' ? err.message : 'Unexpected error.');
@@ -318,7 +353,7 @@ function normalizeMeta(raw) {
       return [...new Set(v.map((x) => String(x ?? '').trim()).filter(Boolean))].slice(0, 300);
     }
     usedFallback.push(name);
-    return fallback.slice();
+    return (fallback || []).slice();
   };
   const categories = arr(raw?.categories, fb.categories, 'categories').filter((c) => CONFIG.VISIBLE_CATEGORIES.includes(c));
   return {
@@ -326,6 +361,7 @@ function normalizeMeta(raw) {
     outcomes: arr(raw?.outcomes, fb.outcomes, 'outcomes'),
     ugYears: sortYears(arr(raw?.ugYears, fb.ugYears, 'UG years')),
     programs: arr(raw?.programs, fb.programs, 'programs'),
+    matFunnels: arr(raw?.matFunnels, fb.matFunnels, 'MAT funnels'),
     usedFallback,
   };
 }
@@ -427,7 +463,8 @@ function activeLeads() {
 }
 function filtersActive() {
   const f = state.filters;
-  return !!(f.q.trim() || f.status !== 'all' || f.category !== 'all' || f.band !== 'all' || f.note !== 'all');
+  return !!(f.q.trim() || f.status !== 'all' || f.category !== 'all' || f.band !== 'all' || f.note !== 'all'
+    || f.mat !== 'all' || f.created !== 'all');
 }
 function matches(l) {
   const f = state.filters;
@@ -441,6 +478,10 @@ function matches(l) {
   if (f.note !== 'all') {
     if (f.note === 'blank' ? !!l.qualificationNotes : l.qualificationNotes !== f.note) return false;
   }
+  if (f.mat !== 'all') {
+    if (f.mat === 'none' ? !!l.matFunnel : l.matFunnel !== f.mat) return false;
+  }
+  if (!inCreatedRange(l.createdAt, f.created)) return false;
   const q = f.q.trim().toLowerCase();
   if (q && ![l.name, l.email, l.linkedinUrl, l.leadId].some((x) => x.toLowerCase().includes(q))) return false;
   return true;
@@ -453,6 +494,7 @@ function visibleLeads() {
     'conf-asc': (a, b) => conf(a, 1) - conf(b, 1) || a.name.localeCompare(b.name),
     'conf-desc': (a, b) => conf(b, -1) - conf(a, -1) || a.name.localeCompare(b.name),
     newest: (a, b) => b.createdAt - a.createdAt,
+    oldest: (a, b) => a.createdAt - b.createdAt,
     name: (a, b) => a.name.localeCompare(b.name),
   };
   return arr.sort(sorters[state.filters.sort] || sorters['conf-asc']);
@@ -520,8 +562,8 @@ function counts() {
     else if (aiPending(l)) c.waiting++;
     else c.ready++;
   }
-  const startOfDay = new Date().setHours(0, 0, 0, 0);
-  for (const d of Object.values(state.done)) if (d.kind === 'synced' && d.at >= startOfDay) c.syncedToday++;
+  const today = startOfDay(Date.now());
+  for (const d of Object.values(state.done)) if (d.kind === 'synced' && d.at >= today) c.syncedToday++;
   return c;
 }
 
@@ -688,7 +730,7 @@ function emptyFor() {
 
 function skeletonCard() {
   return h('div', { class: 'card card-skeleton', 'aria-hidden': 'true' },
-    h('div', null, h('div', { class: 'sk sk-title' }), h('div', { class: 'sk sk-meta', style: null })),
+    h('div', null, h('div', { class: 'sk sk-title' }), h('div', { class: 'sk sk-meta' })),
     h('div', { class: 'sk sk-banner' }),
     h('div', { class: 'sk sk-control' }),
     h('div', { class: 'sk-row' }, h('div', { class: 'sk sk-control' }), h('div', { class: 'sk sk-control' })),
@@ -703,6 +745,11 @@ function categoryBadge(c) {
 }
 function noteBadge(n) {
   return h('span', { class: `badge ${n === 'Forge' ? 'cat-forge' : 'badge-note'}`, title: n }, truncate(n, 28));
+}
+function matBadge(code) {
+  return code
+    ? h('span', { class: `badge ${MAT_CLASS[code] || 'badge-note'}`, title: `MAT funnel: ${code}` }, code)
+    : h('span', { class: 'muted' }, '—');
 }
 function statusChip(st, at) {
   const info = STATUS[st];
@@ -875,6 +922,14 @@ function renderCard(l) {
         iconButton({ name: 'copy', label: `Copy lead ID ${id}`, tip: 'Copy ID', focus: `copyid:${id}`, cls: 'tip-left', onClick: (e) => copyText(id, e.currentTarget) }),
         h('a', { href: recordUrl(id), target: '_blank', rel: 'noopener noreferrer', class: 'icon-link has-tip tip-left', 'data-tip': 'Open in SuperLeap', title: 'Open in SuperLeap', 'aria-label': `Open ${l.name} in SuperLeap (new tab)` }, icon('external', 14)))),
     statusChip(st, state.flash.get(id))));
+
+  // Created date + MAT funnel
+  card.append(h('div', { class: 'card-facts' },
+    h('span', { class: 'fact', title: l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : 'Unknown' },
+      icon('calendar', 14), 'Created ',
+      l.createdAt ? h('strong', null, fmtDate(l.createdAt)) : h('strong', null, '—'),
+      l.createdAt ? ` · ${daysAgo(l.createdAt)}` : null),
+    h('span', { class: 'fact' }, icon('funnel', 14), 'MAT funnel ', matBadge(l.matFunnel))));
 
   // Banners and alerts
   if (l.status === 'queued' && st !== 'synced') card.append(banner('AI hasn’t run yet. Fill the fields yourself, or wait for AI values.'));
@@ -1389,7 +1444,7 @@ function syncToolbar() {
   const f = state.filters;
   $('#search').value = f.q;
   $('#search-clear').hidden = !f.q;
-  for (const [sel, key] of [['#f-status', 'status'], ['#f-category', 'category'], ['#f-band', 'band'], ['#f-note', 'note'], ['#f-sort', 'sort']]) {
+  for (const [sel, key] of FILTER_SELECTS) {
     const el = $(sel);
     el.value = f[key];
     if (el.value !== f[key]) { f[key] = DEFAULT_FILTERS[key]; el.value = f[key]; }
@@ -1403,7 +1458,9 @@ function initToolbar() {
   fill($('#f-category'), [['all', 'All AI categories'], ...o.categories.map((c) => [c, c]), ['forge', 'Forge (no category)'], ['none', 'No AI value yet']]);
   fill($('#f-band'), [['all', 'Any confidence'], ['low', 'Below 0.50'], ['mid', '0.50 to 0.74'], ['high', '0.75 and above'], ['none', 'No score']]);
   fill($('#f-note'), [['all', 'All notes'], ['blank', 'No note'], ...NOTES.map((n) => [n, n])]);
-  fill($('#f-sort'), [['conf-asc', 'Confidence ↑'], ['conf-desc', 'Confidence ↓'], ['newest', 'Newest'], ['name', 'Name A–Z']]);
+  fill($('#f-mat'), [['all', 'All MAT funnels'], ...o.matFunnels.map((m) => [m, `MAT: ${m}`]), ['none', 'No MAT funnel']]);
+  fill($('#f-created'), CREATED_RANGES);
+  fill($('#f-sort'), [['conf-asc', 'Confidence ↑'], ['conf-desc', 'Confidence ↓'], ['newest', 'Newest'], ['oldest', 'Oldest'], ['name', 'Name A–Z']]);
   syncToolbar();
   if (toolbarBound) return;
   toolbarBound = true;
@@ -1419,7 +1476,7 @@ function initToolbar() {
     setFilter('q', '');
     $('#search').focus();
   });
-  for (const [sel, key] of [['#f-status', 'status'], ['#f-category', 'category'], ['#f-band', 'band'], ['#f-note', 'note'], ['#f-sort', 'sort']]) {
+  for (const [sel, key] of FILTER_SELECTS) {
     $(sel).addEventListener('change', (e) => setFilter(key, e.target.value));
   }
   $('#clear-filters').addEventListener('click', clearFilters);
