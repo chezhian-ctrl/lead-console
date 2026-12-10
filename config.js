@@ -19,7 +19,7 @@ export const CONFIG = Object.freeze({
 
   // Fields that must be filled before the tick (write) button works.
   // Lead Category is always required. To make only Category required, use: ['lead_category']
-  REQUIRED_FIELDS: ['lead_category'],
+  REQUIRED_FIELDS: ['lead_category', 'year_of_ug_graduation', 'outcomes_category'],
 
   // Lead Category values offered in the dropdown (SuperLeap also allows Very High and Upper Medium).
   VISIBLE_CATEGORIES: ['High', 'Medium', 'Lower Medium', 'Low'],
@@ -32,7 +32,7 @@ export const CONFIG = Object.freeze({
   SUPERLEAP_RECORD_URL: 'https://app.superleap.com/lead/records/{id}',
 
   // Used only when GET /console/meta does not return a list.
-  // Values as found in SuperLeap on 9 Dec 2026.
+  // Values as found in SuperLeap on 10 Dec 2026.
   FALLBACK: {
     programs: ['PGP', 'UG', 'Forge', 'FFP', 'Hire with us', 'Arena', 'Ascend', 'Forge Instant Form',
       'PGP Instant Form', 'FFC', 'HR Program', 'Mesa Launchpad'],
@@ -41,5 +41,6 @@ export const CONFIG = Object.freeze({
     ugYears: ['2028', '2027', '2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018',
       '2017', '2016', '2015', '2014', '2013', '2012', '2011', '2010', '2009', '2008', '2007', '2006',
       '2005', '2004', '2003', '2002', '2001', '2000', '2028 and beyond', 'On or before 2024', 'N/A'],
+    matFunnels: ['TNB', 'TS', 'TSNC', 'TC'],
   },
 });
