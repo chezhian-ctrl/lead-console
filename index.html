@@ -8,6 +8,8 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Lead Qualification Console · Mesa</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -19,7 +21,7 @@
   <!-- Passcode gate -->
   <section id="gate" class="gate" hidden aria-labelledby="gate-title">
     <form id="gate-form" class="gate-card" novalidate>
-      <div class="brand-mark" aria-hidden="true">M</div>
+      <img class="brand-mark" src="logo.png" alt="Mesa School of Business" width="36" height="36">
       <h1 id="gate-title">Lead Qualification Console</h1>
       <p class="muted">Mesa School of Business · Admissions</p>
       <label for="passcode" class="gate-label">Passcode</label>
@@ -35,7 +37,7 @@
     <header class="topbar">
       <div class="container topbar-inner">
         <div class="topbar-left">
-          <div class="brand-mark" aria-hidden="true">M</div>
+          <img class="brand-mark" src="logo.png" alt="Mesa School of Business" width="36" height="36">
           <div class="brand-text">
             <h1 class="app-title">Lead Qualification</h1>
             <p class="app-sub" id="scope-label"></p>
@@ -69,6 +71,8 @@
         <label class="filter"><span class="sr-only">AI category</span><select id="f-category" class="select"></select></label>
         <label class="filter"><span class="sr-only">Confidence</span><select id="f-band" class="select"></select></label>
         <label class="filter"><span class="sr-only">Qualification note</span><select id="f-note" class="select"></select></label>
+        <label class="filter"><span class="sr-only">MAT funnel</span><select id="f-mat" class="select"></select></label>
+        <label class="filter"><span class="sr-only">Created date</span><select id="f-created" class="select"></select></label>
         <label class="filter filter-sort"><span class="sr-only">Sort</span><select id="f-sort" class="select"></select></label>
         <button type="button" id="clear-filters" class="btn btn-ghost">Clear filters</button>
       </section>
